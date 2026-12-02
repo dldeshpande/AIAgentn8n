@@ -1,6 +1,7 @@
 # Pathwise — AI Job Tracker (MVP, slice 1)
 
-Implementation of [`../Plan.md`](../Plan.md). Next.js + PostgreSQL (Row-Level Security) + Claude API.
+Implementation of [`../Plan.md`](../Plan.md). Next.js + PostgreSQL (Row-Level Security) + an LLM provider
+(Claude API or Groq — chosen in `.env.local`).
 
 ## What's implemented
 
@@ -12,8 +13,8 @@ Implementation of [`../Plan.md`](../Plan.md). Next.js + PostgreSQL (Row-Level Se
 | Kanban board (drag & drop) and filterable list | ✅ | `src/components/Board.tsx`, `src/app/applications/page.tsx` |
 | Duplicate detection (canonical URL + same company/similar title) | ✅ deterministic | `src/domain/normalize.ts`, `src/domain/dedupe.ts` |
 | Reminder rules → Attention Queue (follow-ups, deadlines, interviews, stale, missing info) | ✅ deterministic | `src/domain/rules.ts`, `rulesEngine.ts`, `attention.ts` |
-| Job extraction from pasted text or URL, confirm-before-save | ✅ Claude | `src/ai/extract.ts`, `src/ai/fetchPage.ts`, `src/app/applications/new` |
-| Follow-up email drafts (never sent automatically) | ✅ Claude | `src/ai/followup.ts` |
+| Job extraction from pasted text or URL, confirm-before-save | ✅ Claude or Groq | `src/ai/extract.ts`, `src/ai/fetchPage.ts`, `src/app/applications/new` |
+| Follow-up email drafts (never sent automatically) | ✅ Claude or Groq | `src/ai/followup.ts` |
 | Suggestions + approval executor (Suggestive / Approval tiers) | ✅ | `src/domain/suggestions.ts`, `src/app/approvals` |
 | Assistant chat with tools, resume upload & match, analytics page, weekly report | ⏭ next slices | see Plan.md §4, §11–12 |
 
@@ -29,6 +30,8 @@ Implementation of [`../Plan.md`](../Plan.md). Next.js + PostgreSQL (Row-Level Se
   found in the posting; low-confidence fields are left empty, never guessed. Posting text is
   passed as delimited data; the extraction call has no tools.
 - **SSRF-safe URL import**: every resolved IP (incl. after redirects and IP literals) must be public.
+- Provider-independent: whichever LLM is used, output is re-validated against the same schema and
+  goes through the same grounding checks (`src/ai/llm.ts` → `structuredCompletion`).
 - AI is optional: without an API key the tracker works fully and AI buttons show a clear message.
 
 ## Run locally
@@ -48,7 +51,7 @@ psql -d pathwise -c "CREATE EXTENSION IF NOT EXISTS citext"
 ```
 
 ```bash
-cp .env.example .env.local   # then set ANTHROPIC_API_KEY to enable AI features
+cp .env.example .env.local   # then set GROQ_API_KEY or ANTHROPIC_API_KEY to enable AI features
 DATABASE_OWNER_URL=postgres://pathwise_owner:owner_dev@localhost:5432/pathwise npm run db:migrate
 npm run dev                   # http://localhost:3000 — the sign-in link is shown in the browser in dev
 ```
@@ -66,6 +69,8 @@ npm run typecheck
 - `tests/unit.test.ts` — normalisation, dedupe, every reminder rule, ranking, SSRF address checks.
 - `tests/extract.test.ts` — extraction grounding/hallucination guards, prompt-injection framing,
   refusal handling (fake Claude client, no network).
+- `tests/groq.test.ts` — provider selection, strict JSON-schema request shape, the same grounding
+  guards via Groq, malformed output and API-error handling (fake Groq client).
 - `tests/db.test.ts` — real Postgres: RLS isolation, magic-link auth, duplicate rules, rules-engine
   idempotency, and the approval executor's guarantees.
 
@@ -75,8 +80,12 @@ npm run typecheck
 |---|---|
 | `DATABASE_URL` | App connection (non-owner role, RLS applies) |
 | `DATABASE_OWNER_URL` | Migrations only |
-| `ANTHROPIC_API_KEY` | Enables extraction and drafting |
-| `PATHWISE_MODEL`, `PATHWISE_MODEL_EXTRACT`, `PATHWISE_MODEL_DRAFT` | Model per pipeline (default `claude-opus-5-5`) |
+| `LLM_PROVIDER` | `groq` or `anthropic`. Unset: Groq if only `GROQ_API_KEY` is set, otherwise Claude |
+| `GROQ_API_KEY` | Enables AI via Groq (console.groq.com → API Keys) |
+| `GROQ_MODEL`, `GROQ_MODEL_EXTRACT`, `GROQ_MODEL_DRAFT` | Groq model per feature (default `openai/gpt-oss-120b`; must support strict JSON-schema output) |
+| `GROQ_STRICT=false` | Turn off strict schema mode for a model that rejects it (output is still validated) |
+| `ANTHROPIC_API_KEY` | Enables AI via Claude |
+| `PATHWISE_MODEL`, `PATHWISE_MODEL_EXTRACT`, `PATHWISE_MODEL_DRAFT` | Claude model per feature (default `claude-opus-5-5`) |
 | `AUTH_DEV_LINKS=true` | Local production builds only: show the sign-in link instead of emailing it |
 
 Production still needs a transactional email provider wired into `sendMagicLink` (`src/lib/auth.ts`).

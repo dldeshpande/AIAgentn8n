@@ -1,8 +1,7 @@
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AppError } from "@/lib/db";
 import { fetchJobPage } from "./fetchPage";
-import { FALLBACK_BETA, MODELS, llm, toAppError } from "./llm";
+import { structuredCompletion } from "./llm";
 
 /**
  * Job posting → structured draft. One LLM call with a JSON schema (structured output), then
@@ -188,28 +187,13 @@ export async function extractJob(input: { text?: string; url?: string }, now = n
     ? `${sourceText}\n\n[Structured data published by the page]\n${structured}`
     : sourceText;
 
-  let response;
-  try {
-    response = await llm().beta.messages.parse({
-      model: MODELS.extract,
-      max_tokens: 16000,
-      betas: [FALLBACK_BETA],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(JobExtractionSchema) },
-      system: `${SYSTEM}\n\nToday's date: ${now.toISOString().slice(0, 10)}.`,
-      messages: [{
-        role: "user",
-        content: `<job_posting source="${sourceUrl ? "web page" : "pasted text"}">\n${posting}\n</job_posting>\n\nExtract the job details.`,
-      }],
-    });
-  } catch (err) {
-    throw toAppError(err);
-  }
-  if (response.stop_reason === "refusal") {
-    throw new AppError(422, "ai_declined", "The assistant couldn't process this text. Enter the details manually.");
-  }
-  const raw = response.parsed_output;
-  if (!raw) throw new AppError(502, "ai_bad_output", "The assistant returned an unreadable result. Enter the details manually.");
+  const { output: raw, model } = await structuredCompletion({
+    pipeline: "extract",
+    schema: JobExtractionSchema,
+    schemaName: "job_extraction",
+    system: `${SYSTEM}\n\nToday's date: ${now.toISOString().slice(0, 10)}.`,
+    user: `<job_posting source="${sourceUrl ? "web page" : "pasted text"}">\n${posting}\n</job_posting>\n\nExtract the job details as JSON.`,
+  });
   if (!raw.is_job_posting) {
     throw new AppError(422, "not_a_job_posting", "This doesn't look like a job posting. Check the text or link.");
   }
@@ -219,6 +203,6 @@ export async function extractJob(input: { text?: string; url?: string }, now = n
   processed.fields.job_description = sourceText.slice(0, 50_000);
   return {
     ...processed,
-    meta: { model: response.model, prompt_version: PROMPT_VERSION, source: sourceUrl ? "url" : "text", seniority: raw.seniority },
+    meta: { model, prompt_version: PROMPT_VERSION, source: sourceUrl ? "url" : "text", seniority: raw.seniority },
   };
 }

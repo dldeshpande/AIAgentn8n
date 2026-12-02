@@ -1,9 +1,8 @@
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AppError, type Db } from "@/lib/db";
+import type { Db } from "@/lib/db";
 import { getApplication } from "@/domain/applications";
 import { createSuggestion } from "@/domain/suggestions";
-import { FALLBACK_BETA, MODELS, llm, toAppError } from "./llm";
+import { structuredCompletion } from "./llm";
 
 /**
  * Drafts a follow-up email for an application and stores it as a pending `follow_up`
@@ -56,24 +55,13 @@ export async function draftFollowUp(db: Db, userId: string, applicationId: strin
     previous_follow_ups_sent: sent,
   };
 
-  let response;
-  try {
-    response = await llm().beta.messages.parse({
-      model: MODELS.draft,
-      max_tokens: 16000,
-      betas: [FALLBACK_BETA],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(DraftSchema) },
-      system: SYSTEM.replace("{{n}}", String(n)),
-      messages: [{ role: "user", content: `<application>\n${JSON.stringify(facts, null, 2)}\n</application>\n\nWrite the follow-up email.` }],
-    });
-  } catch (err) {
-    throw toAppError(err);
-  }
-  if (response.stop_reason === "refusal" || !response.parsed_output) {
-    throw new AppError(502, "ai_bad_output", "Couldn't draft this email. Try again or write it yourself.");
-  }
-  const draft = response.parsed_output;
+  const { output: draft } = await structuredCompletion({
+    pipeline: "draft",
+    schema: DraftSchema,
+    schemaName: "follow_up_email",
+    system: SYSTEM.replace("{{n}}", String(n)),
+    user: `<application>\n${JSON.stringify(facts, null, 2)}\n</application>\n\nWrite the follow-up email as JSON with "subject" and "body".`,
+  });
 
   // Replace any older pending draft for this application.
   await db.query(
