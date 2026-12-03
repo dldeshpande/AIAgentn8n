@@ -5,13 +5,14 @@ import { Board } from "@/components/Board";
 import { Icon, type IconName } from "@/components/Icon";
 import { JobModal } from "@/components/JobModal";
 import { StatsView } from "@/components/StatsView";
+import { DiscoverView } from "@/components/DiscoverView";
 import { allTags, computeStats, exportJson, isoDate, matchesFilters, parseImport } from "@/lib/logic";
 import { PRIORITIES } from "@/lib/stages";
 import { readLocal, useJobs, writeLocal } from "@/lib/store";
 import { EMPTY_FILTERS, type Filters, type Job, type SortMode, type Stage } from "@/lib/types";
 
 type Sort = SortMode | "manual";
-type ModalState = { mode: "new"; stage: Stage } | { mode: "edit"; id: string } | null;
+type ModalState = { mode: "new"; stage: Stage; prefill?: Partial<Job> } | { mode: "edit"; id: string } | null;
 type Toast = { text: string; undo?: () => void } | null;
 
 const SORT_LABEL: Record<Sort, string> = {
@@ -30,7 +31,7 @@ export default function Home() {
   const [now, setNow] = useState(() => new Date());
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<Sort>("newest");
-  const [view, setView] = useState<"board" | "insights">("board");
+  const [view, setView] = useState<"board" | "insights" | "discover">("board");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [modal, setModal] = useState<ModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -86,6 +87,7 @@ export default function Home() {
       else if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
       else if (e.key === "b") setView("board");
       else if (e.key === "i") setView("insights");
+      else if (e.key === "d") { e.preventDefault(); setView("discover"); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -95,6 +97,7 @@ export default function Home() {
   const tags = useMemo(() => allTags(jobs), [jobs]);
   const visible = useMemo(() => jobs.filter((j) => matchesFilters(j, filters, now)), [jobs, filters, now]);
   const filtering = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  const savedUrls = useMemo(() => new Set(jobs.flatMap((j) => (j.url ? [j.url] : []))), [jobs]);
   const editing = modal?.mode === "edit" ? jobs.find((j) => j.id === modal.id) : undefined;
 
   function doExport() {
@@ -195,6 +198,7 @@ export default function Home() {
         <div className="tabs" role="tablist" aria-label="View">
           <button type="button" role="tab" className="tab" aria-selected={view === "board"} onClick={() => setView("board")}><Icon name="board" size={15} /> Board</button>
           <button type="button" role="tab" className="tab" aria-selected={view === "insights"} onClick={() => setView("insights")}><Icon name="chart" size={15} /> Insights</button>
+          <button type="button" role="tab" className="tab" aria-selected={view === "discover"} onClick={() => setView("discover")}><Icon name="sparkle" size={15} /> Discover</button>
         </div>
         {view === "board" && (
           <div className="filters" role="group" aria-label="Filters">
@@ -233,27 +237,29 @@ export default function Home() {
           onMove={(id, to, index) => store.move(id, to, index)}
         />
       ) : (
-        <StatsView jobs={jobs} now={now} onOpen={(id) => setModal({ mode: "edit", id })} />
+        view === "insights" ? <StatsView jobs={jobs} now={now} onOpen={(id) => setModal({ mode: "edit", id })} />
+        : <DiscoverView savedUrls={savedUrls} onSave={(prefill) => setModal({ mode: "new", stage: "wishlist", prefill })} />
       )}
 
       <div className="shortcuts" aria-hidden>
         <span><kbd>N</kbd> new job</span>
         <span><kbd>/</kbd> search</span>
-        <span><kbd>B</kbd>/<kbd>I</kbd> board · insights</span>
+        <span><kbd>B</kbd>/<kbd>I</kbd>/<kbd>D</kbd> board · insights · discover</span>
         <span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> move focused card</span>
         <span><kbd>Esc</kbd> close</span>
       </div>
 
       {modal && (
         <JobModal
-          key={modal.mode === "edit" ? modal.id : `new-${modal.stage}`}
+          key={modal.mode === "edit" ? modal.id : `new-${modal.stage}-${modal.prefill?.url ?? ""}`}
           job={editing}
           initialStage={modal.mode === "new" ? modal.stage : "wishlist"}
+          prefill={modal.mode === "new" ? modal.prefill : undefined}
           knownTags={tags}
           onClose={() => setModal(null)}
           onSave={(draft) => {
             if (editing) { store.update(editing.id, draft); showToast({ text: "Changes saved" }); }
-            else { store.add(draft); showToast({ text: `Added ${draft.role} at ${draft.company}` }); }
+            else { store.add(draft); showToast({ text: modal?.mode === "new" && modal.prefill ? `Saved ${draft.role} to ${draft.stage === "wishlist" ? "Wishlist" : "your board"}` : `Added ${draft.role} at ${draft.company}` }); }
             setModal(null);
           }}
           onDelete={editing ? () => {
