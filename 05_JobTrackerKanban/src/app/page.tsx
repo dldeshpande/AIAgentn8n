@@ -119,9 +119,10 @@ export default function Home() {
         <div className="brand">
           <div className="logo" aria-hidden>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="7" width="18" height="13" rx="3" />
-              <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
-              <path d="m9 13.5 2 2 4-4" />
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m20 20-4.6-4.6" />
+              <rect x="7.5" y="9" width="6" height="4.5" rx="1" />
+              <path d="M9.3 9V8h2.4v1" />
             </svg>
           </div>
           <div>
