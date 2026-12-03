@@ -117,7 +117,13 @@ export default function Home() {
     <div className="app">
       <header className="header">
         <div className="brand">
-          <div className="logo" aria-hidden>🎯</div>
+          <div className="logo" aria-hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="7" width="18" height="13" rx="3" />
+              <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
+              <path d="m9 13.5 2 2 4-4" />
+            </svg>
+          </div>
           <div>
             <h1>Job Tracker</h1>
             <p>Your hunt, organised. Stored locally in your browser.</p>
