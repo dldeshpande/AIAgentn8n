@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { STAGES, PRIORITIES, stageInfo } from "@/lib/stages";
 import type { JobDraft } from "@/lib/store";
 import type { Job, Priority, Stage } from "@/lib/types";
+import { Icon } from "./Icon";
 
 interface Props {
   job?: Job;
@@ -85,7 +86,7 @@ export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClo
       <form className="modal" role="dialog" aria-modal="true" aria-labelledby="job-modal-title" onSubmit={submit} noValidate>
         <div className="modal-head">
           <h2 id="job-modal-title">{job ? "Edit job" : "Add job"}</h2>
-          <button type="button" className="btn ghost icon" onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className="btn ghost icon" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
         </div>
 
         <div className="modal-body">
@@ -106,7 +107,7 @@ export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClo
               <div className="stage-pick" role="group" aria-label="Stage">
                 {STAGES.map((s) => (
                   <button key={s.id} type="button" className="chip" style={{ ["--c" as string]: s.color }} aria-pressed={f.stage === s.id} onClick={() => set("stage", s.id)}>
-                    <span className="pdot" style={{ background: s.color }} /> {s.label}
+                    <span style={{ color: s.color, display: "inline-flex" }}><Icon name={s.icon} size={13} /></span> {s.label}
                   </button>
                 ))}
               </div>
@@ -168,7 +169,7 @@ export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClo
               <span>Tags</span>
               <div className="tag-input">
                 {f.tags.map((t) => (
-                  <span key={t} className="tag">#{t}<button type="button" aria-label={`Remove tag ${t}`} onClick={() => set("tags", f.tags.filter((x) => x !== t))}>✕</button></span>
+                  <span key={t} className="tag">{t}<button type="button" aria-label={`Remove tag ${t}`} onClick={() => set("tags", f.tags.filter((x) => x !== t))}><Icon name="x" size={11} /></button></span>
                 ))}
                 <input
                   value={tagText}
@@ -183,7 +184,7 @@ export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClo
               </div>
               {suggestions.length > 0 && (
                 <div className="tags">
-                  {suggestions.map((t) => <button key={t} type="button" className="chip" onClick={() => addTag(t)}>+ #{t}</button>)}
+                  {suggestions.map((t) => <button key={t} type="button" className="chip" onClick={() => addTag(t)}><Icon name="plus" size={12} /> {t}</button>)}
                 </div>
               )}
             </div>
@@ -210,8 +211,8 @@ export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClo
         </div>
 
         <div className="modal-foot">
-          {job && onDelete && <button type="button" className="btn danger" onClick={onDelete}>🗑 Delete</button>}
-          {job?.url && <a className="btn" href={job.url} target="_blank" rel="noopener noreferrer">↗ Open posting</a>}
+          {job && onDelete && <button type="button" className="btn danger" onClick={onDelete}><Icon name="trash" size={15} /> Delete</button>}
+          {job?.url && <a className="btn" href={job.url} target="_blank" rel="noopener noreferrer"><Icon name="external" size={15} /> Open posting</a>}
           <span className="spacer" />
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn primary">{job ? "Save changes" : "Add job"}</button>
