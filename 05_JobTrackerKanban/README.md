@@ -18,6 +18,16 @@ A dark, glassy Kanban board for your job hunt. No account, no server: everything
 
 **Insights tab**: response rate, interview rate, average days from applying to first interview, a pipeline funnel, applications per week (last 8 weeks) and a reminders list.
 
+**Discover (AI job search with Groq)**: a third tab that searches live openings across companies.
+- Type what you want in plain English ("remote senior React engineer at a fintech"). Groq turns it into title, skill, location and remote filters.
+- Listings come from companies' official public job boards: [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api). No scraping, and no key needed for these.
+- About 40 companies are built in (Stripe, Airbnb, Figma, Anthropic, OpenAI, Notion, Spotify…). Add any other company by pasting its Greenhouse, Lever or Ashby careers link.
+- Groq scores the top matches 0–100 against your search and an optional "About me", with a one-line reason, a short summary, seniority and tech stack.
+- **Save to Wishlist** opens the Add job form prefilled (company, role, link, location, remote, salary, tags, notes) so you can review it first.
+- Pay is only shown when the posting itself states it. Any salary the AI reports is dropped unless every number appears in the posting.
+- Posting text is sent to Groq as data, and the prompt tells it to ignore instructions inside postings. The model has no tools, and its output is validated (unknown ids dropped, scores clamped).
+- Without `GROQ_API_KEY`, Discover still works as a keyword search.
+
 **Data**: Export downloads a JSON backup. Import validates and sanitizes the file, then lets you merge it with your current jobs or replace them.
 
 **Polish**: light/dark theme toggle (remembered), keyboard shortcuts, responsive layout with snap-scrolling columns on phones.
@@ -26,7 +36,7 @@ A dark, glassy Kanban board for your job hunt. No account, no server: everything
 |---|---|
 | `N` | New job |
 | `/` | Focus search |
-| `B` / `I` | Board / Insights |
+| `B` / `I` / `D` | Board / Insights / Discover |
 | `Shift`+`←`/`→` | Move focused card to the previous/next stage |
 | `Esc` | Close dialog |
 
@@ -40,14 +50,24 @@ npm run dev        # http://localhost:3000
 ```
 
 ```bash
-npm test           # unit tests for filtering, sorting, reminders, stats, moves, import validation
+npm test           # unit tests (board logic + Discover: job-board parsing, Groq handling, ranking, input checks)
 npm run typecheck
 npm run build
 ```
 
+## Groq setup
+
+1. Create a key at [console.groq.com/keys](https://console.groq.com/keys).
+2. Local: copy `.env.example` to `.env.local` and set `GROQ_API_KEY`.
+3. Vercel: Project → Settings → Environment Variables → add `GROQ_API_KEY`, then redeploy.
+
+The key is only read on the server (`src/server/groq.ts`). The browser only learns whether AI is on.
+
+On Groq's free tier each model allows about 8,000 tokens per minute. One AI search uses roughly 5–7k, so expect about three full AI searches a minute. When the main model is rate limited, the search falls back to `GROQ_MODEL_FAST`, then to keyword results, and says so on screen. Raise `GROQ_RANK_LIMIT` on a paid plan to rank more than the top 20 matches.
+
 ## Deploy
 
-The page is fully static, so it deploys to Vercel as-is: import the repo and set the project's **Root Directory** to `05_JobTrackerKanban`.
+Import the repo in Vercel and set the project's **Root Directory** to `05_JobTrackerKanban`. The board is a static page; Discover adds two serverless API routes (`/api/search`, `/api/companies`), which Vercel runs automatically.
 
 ## Layout
 
@@ -59,4 +79,6 @@ The page is fully static, so it deploys to Vercel as-is: import the repo and set
 | `src/components/StatsView.tsx` | Insights tab (SVG charts) |
 | `src/lib/logic.ts` | Pure logic: filters, sorting, reminders, stats, moves, import/export |
 | `src/lib/store.ts` | `useJobs` hook: localStorage persistence, undo |
-| `tests/logic.test.ts` | Vitest tests |
+| `src/components/DiscoverView.tsx` | Discover tab: search, company picker, results |
+| `src/app/api/search/route.ts`, `src/server/*` | Search API: job-board fetchers, Groq client, ranking pipeline, input checks and rate limit |
+| `tests/logic.test.ts`, `tests/discover.test.ts` | Vitest tests (no network) |

@@ -8,6 +8,8 @@ import { Icon } from "./Icon";
 
 interface Props {
   job?: Job;
+  /** Values for a new job, e.g. from a Discover search result. */
+  prefill?: Partial<Job>;
   initialStage: Stage;
   knownTags: string[];
   onSave: (draft: JobDraft) => void;
@@ -21,7 +23,7 @@ interface FormState {
   priority: Priority; tags: string[]; appliedAt: string; followUpAt: string; notes: string;
 }
 
-function toForm(job: Job | undefined, stage: Stage): FormState {
+function toForm(job: Partial<Job> | undefined, stage: Stage): FormState {
   return {
     company: job?.company ?? "", role: job?.role ?? "", stage: job?.stage ?? stage,
     url: job?.url ?? "", location: job?.location ?? "", remote: job?.remote ?? false,
@@ -38,8 +40,8 @@ const optNum = (s: string) => {
   return s.trim() && Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
-export function JobModal({ job, initialStage, knownTags, onSave, onDelete, onClose }: Props) {
-  const [f, setF] = useState<FormState>(() => toForm(job, initialStage));
+export function JobModal({ job, prefill, initialStage, knownTags, onSave, onDelete, onClose }: Props) {
+  const [f, setF] = useState<FormState>(() => toForm(job ?? prefill, initialStage));
   const [tagText, setTagText] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const first = useRef<HTMLInputElement>(null);
