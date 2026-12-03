@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/Board";
+import { Icon, type IconName } from "@/components/Icon";
 import { JobModal } from "@/components/JobModal";
 import { StatsView } from "@/components/StatsView";
 import { allTags, computeStats, exportJson, isoDate, matchesFilters, parseImport } from "@/lib/logic";
@@ -14,11 +15,11 @@ type ModalState = { mode: "new"; stage: Stage } | { mode: "edit"; id: string } |
 type Toast = { text: string; undo?: () => void } | null;
 
 const SORT_LABEL: Record<Sort, string> = {
-  newest: "↓ Newest first",
-  oldest: "↑ Oldest first",
-  company: "A–Z Company",
-  priority: "🔥 Priority",
-  manual: "✋ Custom order",
+  newest: "Newest first",
+  oldest: "Oldest first",
+  company: "Company A–Z",
+  priority: "Priority",
+  manual: "Custom order",
 };
 const PREF_SORT = "job-tracker-kanban:sort";
 const PREF_THEME = "job-tracker-kanban:theme";
@@ -33,6 +34,8 @@ export default function Home() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [modal, setModal] = useState<ModalState>(null);
   const [toast, setToast] = useState<Toast>(null);
+  const [dataMenu, setDataMenu] = useState(false);
+  const dataRef = useRef<HTMLDivElement>(null);
   const [pendingImport, setPendingImport] = useState<{ jobs: Job[]; skipped: number } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -46,6 +49,15 @@ export default function Home() {
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (!dataMenu) return;
+    const close = (e: MouseEvent) => { if (!dataRef.current?.contains(e.target as Node)) setDataMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDataMenu(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [dataMenu]);
 
   const changeSort = (s: Sort) => { setSort(s); writeLocal(PREF_SORT, s); };
   const toggleTheme = () => {
@@ -117,14 +129,7 @@ export default function Home() {
     <div className="app">
       <header className="header">
         <div className="brand">
-          <div className="logo" aria-hidden>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="10.5" cy="10.5" r="6.5" />
-              <path d="m20 20-4.6-4.6" />
-              <rect x="7.5" y="9" width="6" height="4.5" rx="1" />
-              <path d="M9.3 9V8h2.4v1" />
-            </svg>
-          </div>
+          <div className="logo"><Icon name="logo" size={22} /></div>
           <div>
             <h1>Job Tracker</h1>
             <p>Your hunt, organised. Stored locally in your browser.</p>
@@ -132,7 +137,7 @@ export default function Home() {
         </div>
         <div className="toolbar">
           <div className="search">
-            <span className="icon" aria-hidden>🔍</span>
+            <span className="icon"><Icon name="search" size={16} /></span>
             <input
               ref={searchRef}
               className="input"
@@ -144,11 +149,23 @@ export default function Home() {
             />
             {!filters.query && <kbd aria-hidden>/</kbd>}
           </div>
-          <select className="select sort" aria-label="Sort cards" value={sort} onChange={(e) => changeSort(e.target.value as Sort)}>
-            {(Object.keys(SORT_LABEL) as Sort[]).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
-          </select>
-          <button type="button" className="btn" onClick={doExport} disabled={!jobs.length} title="Download a JSON backup">⭳ <span className="label-text">Export</span></button>
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()} title="Restore from a JSON backup">⭱ <span className="label-text">Import</span></button>
+          <label className="sort-wrap">
+            <Icon name="sort" size={15} />
+            <select className="select sort" aria-label="Sort cards" value={sort} onChange={(e) => changeSort(e.target.value as Sort)}>
+              {(Object.keys(SORT_LABEL) as Sort[]).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
+            </select>
+          </label>
+          <div className="menu-wrap" ref={dataRef}>
+            <button type="button" className="btn icon" aria-label="Backup and restore" title="Backup & restore" aria-haspopup="menu" aria-expanded={dataMenu} onClick={() => setDataMenu((m) => !m)}>
+              <Icon name="database" />
+            </button>
+            {dataMenu && (
+              <div className="move-menu" role="menu">
+                <button type="button" role="menuitem" disabled={!jobs.length} onClick={() => { setDataMenu(false); doExport(); }}><Icon name="download" size={15} /> Export JSON backup</button>
+                <button type="button" role="menuitem" onClick={() => { setDataMenu(false); fileRef.current?.click(); }}><Icon name="upload" size={15} /> Import from file…</button>
+              </div>
+            )}
+          </div>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { onImportFile(e.target.files?.[0]); e.target.value = ""; }} />
           <button
             type="button"
@@ -157,27 +174,27 @@ export default function Home() {
             aria-label={`${stats.reminders} jobs need action. Show only these.`}
             title="Show jobs that need action"
             onClick={() => setFilter("remindersOnly", !filters.remindersOnly)}
-          >🔔{stats.reminders > 0 && <span className="count">{stats.reminders}</span>}</button>
+          ><Icon name="bell" />{stats.reminders > 0 && <span className="count">{stats.reminders}</span>}</button>
           <button type="button" className="btn icon" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Toggle theme">
-            {theme === "dark" ? "🌙" : "☀️"}
+            <Icon name={theme === "dark" ? "moon" : "sun"} />
           </button>
-          <button type="button" className="btn primary" onClick={() => setModal({ mode: "new", stage: "wishlist" })}>+ Add job</button>
+          <button type="button" className="btn primary" onClick={() => setModal({ mode: "new", stage: "wishlist" })}><Icon name="plus" size={16} strokeWidth={2.5} /> Add job</button>
         </div>
       </header>
 
-      {store.saveFailed && <div className="banner">⚠️ Your browser is blocking storage, so changes won&apos;t be kept after you close this tab. Use Export to save a backup.</div>}
+      {store.saveFailed && <div className="banner"><Icon name="alert" size={15} /> Your browser is blocking storage, so changes won&apos;t be kept after you close this tab. Use Export to save a backup.</div>}
 
       <section className="stats" aria-label="Summary">
-        <StatTile ico="📋" color="var(--st-wishlist)" value={stats.total} label="Total" />
-        <StatTile ico="📨" color="var(--st-applied)" value={stats.applied} label="Applied" />
-        <StatTile ico="📈" color="var(--st-interview)" value={stats.interviewRate === null ? "0%" : `${Math.round(stats.interviewRate * 100)}%`} label="Interview rate" sub={`${stats.interviews} interviews`} />
-        <StatTile ico="🎉" color="var(--st-offer)" value={stats.offers} label="Offers" />
+        <StatTile ico="layers" color="var(--st-wishlist)" value={stats.total} label="Total" />
+        <StatTile ico="send" color="var(--st-applied)" value={stats.applied} label="Applied" />
+        <StatTile ico="trending" color="var(--st-interview)" value={stats.interviewRate === null ? "0%" : `${Math.round(stats.interviewRate * 100)}%`} label="Interview rate" sub={`${stats.interviews} interviews`} />
+        <StatTile ico="award" color="var(--st-offer)" value={stats.offers} label="Offers" />
       </section>
 
       <div className="subbar">
         <div className="tabs" role="tablist" aria-label="View">
-          <button type="button" role="tab" className="tab" aria-selected={view === "board"} onClick={() => setView("board")}>📋 Board</button>
-          <button type="button" role="tab" className="tab" aria-selected={view === "insights"} onClick={() => setView("insights")}>📊 Insights</button>
+          <button type="button" role="tab" className="tab" aria-selected={view === "board"} onClick={() => setView("board")}><Icon name="board" size={15} /> Board</button>
+          <button type="button" role="tab" className="tab" aria-selected={view === "insights"} onClick={() => setView("insights")}><Icon name="chart" size={15} /> Insights</button>
         </div>
         {view === "board" && (
           <div className="filters" role="group" aria-label="Filters">
@@ -188,15 +205,15 @@ export default function Home() {
               </button>
             ))}
             <span className="sep" />
-            <button type="button" className="chip" aria-pressed={filters.remoteOnly} onClick={() => setFilter("remoteOnly", !filters.remoteOnly)}>🌍 Remote</button>
-            <button type="button" className="chip" aria-pressed={filters.remindersOnly} onClick={() => setFilter("remindersOnly", !filters.remindersOnly)}>⏰ Needs action</button>
+            <button type="button" className="chip" aria-pressed={filters.remoteOnly} onClick={() => setFilter("remoteOnly", !filters.remoteOnly)}><Icon name="globe" size={13} /> Remote</button>
+            <button type="button" className="chip" aria-pressed={filters.remindersOnly} onClick={() => setFilter("remindersOnly", !filters.remindersOnly)}><Icon name="clock" size={13} /> Needs action</button>
             {tags.length > 0 && (
               <select className="select" aria-label="Filter by tag" value={filters.tag} onChange={(e) => setFilter("tag", e.target.value)}>
-                <option value="all"># All tags</option>
-                {tags.map((t) => <option key={t} value={t}>#{t}</option>)}
+                <option value="all">All tags</option>
+                {tags.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             )}
-            {filtering && <button type="button" className="chip" onClick={() => setFilters(EMPTY_FILTERS)}>✕ Clear</button>}
+            {filtering && <button type="button" className="chip" onClick={() => setFilters(EMPTY_FILTERS)}><Icon name="x" size={13} /> Clear</button>}
           </div>
         )}
         {view === "board" && filtering && <span className="result-note">Showing {visible.length} of {jobs.length}</span>}
@@ -267,18 +284,18 @@ export default function Home() {
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>
-          {toast.undo && <button type="button" className="btn" onClick={toast.undo}>↶ Undo</button>}
-          <button type="button" className="btn ghost icon" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
+          {toast.undo && <button type="button" className="btn" onClick={toast.undo}><Icon name="undo" size={14} /> Undo</button>}
+          <button type="button" className="btn ghost icon" aria-label="Dismiss" onClick={() => setToast(null)}><Icon name="x" /></button>
         </div>
       )}
     </div>
   );
 }
 
-function StatTile({ ico, color, value, label, sub }: { ico: string; color: string; value: number | string; label: string; sub?: string }) {
+function StatTile({ ico, color, value, label, sub }: { ico: IconName; color: string; value: number | string; label: string; sub?: string }) {
   return (
     <div className="stat" style={{ ["--c" as string]: color }}>
-      <div className="ico" aria-hidden>{ico}</div>
+      <div className="ico"><Icon name={ico} size={19} /></div>
       <div>
         <div className="val">{value}</div>
         <div className="lbl">{label}</div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatSalary, initials, reminderLabel, reminders } from "@/lib/logic";
 import { STAGES } from "@/lib/stages";
+import { Icon } from "./Icon";
 import type { Job, Stage } from "@/lib/types";
 
 export function avatarColor(company: string): string {
@@ -11,7 +12,7 @@ export function avatarColor(company: string): string {
   return `linear-gradient(135deg, hsl(${h} 60% 48%), hsl(${(h + 40) % 360} 60% 38%))`;
 }
 
-const BADGE_ICON = { overdue: "⏰", today: "⏰", soon: "🔔", stale: "💤" } as const;
+const BADGE_ICON = { overdue: "alert", today: "clock", soon: "bell", stale: "hourglass" } as const;
 
 interface Props {
   job: Job;
@@ -74,20 +75,20 @@ export function JobCard({ job, now, dragging, onOpen, onMove, onDragStart, onDra
 
       {(job.location || job.remote || salary || job.appliedAt) && (
         <div className="card-meta">
-          {(job.location || job.remote) && <span>📍 {[job.location, job.remote ? "Remote" : null].filter(Boolean).join(" · ")}</span>}
-          {salary && <span>💰 {salary}</span>}
-          {job.appliedAt && job.stage !== "wishlist" && <span>📅 {fmtShort(job.appliedAt)}</span>}
+          {(job.location || job.remote) && <span><Icon name="pin" size={13} /> {[job.location, job.remote ? "Remote" : null].filter(Boolean).join(" · ")}</span>}
+          {salary && <span><Icon name="money" size={13} /> {salary}</span>}
+          {job.appliedAt && job.stage !== "wishlist" && <span><Icon name="calendar" size={13} /> {fmtShort(job.appliedAt)}</span>}
         </div>
       )}
 
       {job.tags.length > 0 && (
-        <div className="tags">{job.tags.slice(0, 4).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
+        <div className="tags">{job.tags.slice(0, 4).map((t) => <span key={t} className="tag">{t}</span>)}</div>
       )}
 
       {reminders(job, now).length > 0 && (
         <div className="badges">
           {reminders(job, now).map((r) => (
-            <span key={r.kind} className={`badge ${r.kind}`}>{BADGE_ICON[r.kind]} {reminderLabel(r)}</span>
+            <span key={r.kind} className={`badge ${r.kind}`}><Icon name={BADGE_ICON[r.kind]} size={12} /> {reminderLabel(r)}</span>
           ))}
         </div>
       )}
@@ -99,7 +100,7 @@ export function JobCard({ job, now, dragging, onOpen, onMove, onDragStart, onDra
         aria-haspopup="menu"
         aria-expanded={menu}
         onClick={() => setMenu((m) => !m)}
-      >⋯</button>
+      ><Icon name="more" size={16} /></button>
       {menu && (
         <div className="move-menu" role="menu">
           {STAGES.map((s) => (
@@ -110,7 +111,7 @@ export function JobCard({ job, now, dragging, onOpen, onMove, onDragStart, onDra
               disabled={s.id === job.stage}
               onClick={() => { setMenu(false); onMove(s.id); }}
             >
-              <span className="dot" style={{ background: s.color }} /> {s.id === job.stage ? `In ${s.label}` : `Move to ${s.label}`}
+              <span style={{ color: s.color, display: "inline-flex" }}><Icon name={s.icon} size={14} /></span> {s.id === job.stage ? `In ${s.label}` : `Move to ${s.label}`}
             </button>
           ))}
         </div>

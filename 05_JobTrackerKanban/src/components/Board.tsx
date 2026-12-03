@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { sortJobs } from "@/lib/logic";
 import { STAGES } from "@/lib/stages";
 import type { Job, SortMode, Stage } from "@/lib/types";
+import { Icon } from "./Icon";
 import { JobCard } from "./JobCard";
 
 interface Props {
@@ -65,10 +66,10 @@ export function Board({ jobs, totalJobs, sort, now, onOpen, onAdd, onMove }: Pro
               }}
             >
               <header className="col-head">
-                <span className="dot" aria-hidden />
+                <span className="col-icon"><Icon name={stage.icon} size={15} /></span>
                 <h2>{stage.label}</h2>
                 <span className="pill">{cards.length}</span>
-                <button type="button" className="btn ghost icon add" onClick={() => onAdd(stage.id)} aria-label={`Add job to ${stage.label}`} title={`Add to ${stage.label}`}>+</button>
+                <button type="button" className="btn ghost icon add" onClick={() => onAdd(stage.id)} aria-label={`Add job to ${stage.label}`} title={`Add to ${stage.label}`}><Icon name="plus" size={16} /></button>
               </header>
               <div className="col-body">
                 {cards.map((job) => (
@@ -88,7 +89,7 @@ export function Board({ jobs, totalJobs, sort, now, onOpen, onAdd, onMove }: Pro
                 {manual && isTarget && target.index >= others.length && others.length > 0 && <div className="drop-line" />}
                 {cards.length === 0 && (
                   <div className="empty-zone">
-                    <span className="emoji" aria-hidden>{stage.emoji}</span>
+                    <span className="empty-icon"><Icon name={stage.icon} size={18} /></span>
                     <span>{stage.hint}</span>
                     <span>Drop a card here</span>
                   </div>
@@ -100,7 +101,7 @@ export function Board({ jobs, totalJobs, sort, now, onOpen, onAdd, onMove }: Pro
       </div>
       {totalJobs === 0 && (
         <p className="board-empty">
-          Nothing here yet. Hit <button type="button" onClick={() => onAdd("wishlist")}>+ Add job</button> to start tracking 🚀
+          Nothing here yet. Hit <button type="button" onClick={() => onAdd("wishlist")}>+ Add job</button> to start tracking.
         </p>
       )}
     </div>

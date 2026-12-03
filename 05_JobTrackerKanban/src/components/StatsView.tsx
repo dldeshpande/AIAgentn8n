@@ -53,7 +53,7 @@ export function StatsView({ jobs, now, onOpen }: { jobs: Job[]; now: Date; onOpe
         <h3>Reminders</h3>
         <p className="desc">Follow-ups coming up or overdue, and cards with no change for 14+ days.</p>
         {due.length === 0 ? (
-          <p className="muted">You&apos;re all caught up. 🎉</p>
+          <p className="muted">You&apos;re all caught up.</p>
         ) : (
           <ul className="upcoming">
             {due.map(({ job, rs }) => (
