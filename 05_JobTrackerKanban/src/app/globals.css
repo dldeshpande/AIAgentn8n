@@ -121,7 +121,7 @@ kbd {
 .header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
 .logo {
-  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 20px;
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 40%, transparent);
 }
