@@ -69,6 +69,10 @@ On Groq's free tier each model allows about 8,000 tokens per minute. One AI sear
 
 Import the repo in Vercel and set the project's **Root Directory** to `05_JobTrackerKanban`. The board is a static page; Discover adds two serverless API routes (`/api/search`, `/api/companies`), which Vercel runs automatically.
 
+Or deploy from this folder with the CLI: `npx vercel deploy --prod`.
+
+**Private deploy.** Keep the site private with Vercel's built-in **Deployment Protection → Vercel Authentication** (Project → Settings → Deployment Protection). Visitors then see a "You Need Access" page and must sign in with a Vercel account you approve. The setting "Standard Protection" (`all_except_custom_domains`) covers every `*.vercel.app` URL, including production. If you add a custom domain, that domain stays public unless you protect all deployments (paid plans) or add an in-app login. Protection also covers `/api/*`, so nobody outside can use your Groq quota.
+
 ## Layout
 
 | Path | What |

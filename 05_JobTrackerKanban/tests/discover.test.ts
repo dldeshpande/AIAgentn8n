@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { detectBoard, parseSalaryRange, type Posting } from "@/lib/discover";
 import { clearBoardCache, fetchBoard, findSalary, htmlToText, normalizeAshby, normalizeGreenhouse, normalizeLever } from "@/server/ats";
-import { createGroq, GroqError, type GroqClient } from "@/server/groq";
+import { cleanKey, createGroq, GroqError, type GroqClient } from "@/server/groq";
 import { parseInput, rateLimited } from "@/server/request";
 import { basicFilters, parseQuery, prefilter, rankBatch, runSearch, salaryGrounded } from "@/server/search";
 
@@ -305,5 +305,16 @@ describe("Groq rate-limit fallback", () => {
     const g = createGroq({ apiKey: "k", model: "big", fastModel: "small", fetchImpl: f as unknown as typeof fetch, retryDelayMs: 1 });
     expect(await g.json("s", "u")).toEqual({ ok: 1 });
     expect(f.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string).model)).toEqual(["big", "small"]);
+  });
+});
+
+describe("cleanKey", () => {
+  it("strips common paste mistakes", () => {
+    expect(cleanKey("  gsk_abc \n")).toBe("gsk_abc");
+    expect(cleanKey('"gsk_abc"')).toBe("gsk_abc");
+    expect(cleanKey("'gsk_abc'")).toBe("gsk_abc");
+    expect(cleanKey("Bearer gsk_abc")).toBe("gsk_abc");
+    expect(cleanKey("GROQ_API_KEY=gsk_abc")).toBe("gsk_abc");
+    expect(cleanKey(undefined)).toBe("");
   });
 });

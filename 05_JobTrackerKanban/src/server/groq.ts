@@ -15,8 +15,17 @@ export interface GroqClient {
   json(system: string, user: string, opts?: { maxTokens?: number; fast?: boolean }): Promise<unknown>;
 }
 
+/** Tolerate common paste mistakes in the env var: whitespace, surrounding quotes, a "Bearer " prefix, "GROQ_API_KEY=". */
+export function cleanKey(raw?: string): string {
+  let k = (raw ?? "").trim();
+  k = k.replace(/^GROQ_API_KEY\s*=\s*/i, "").trim();
+  k = k.replace(/^(["'`])(.*)\1$/s, "$2").trim();
+  k = k.replace(/^Bearer\s+/i, "").trim();
+  return k;
+}
+
 export function groqFromEnv(fetchImpl: typeof fetch = fetch): GroqClient | null {
-  const key = process.env.GROQ_API_KEY?.trim();
+  const key = cleanKey(process.env.GROQ_API_KEY);
   if (!key) return null;
   return createGroq({
     apiKey: key,
